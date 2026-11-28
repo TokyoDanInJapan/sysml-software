@@ -8,27 +8,31 @@ After this module, you can:
 
 - Open and edit a SysML v2 model in VS Code with Syside Editor.
 - Read an error message from the editor and find its cause.
-- Keep your exercise work on a Git branch and open a pull request for it.
+- Keep your exercise work on a Git branch in your own fork and open a pull request for it.
 
 ## What you need
 
 | Tool | Purpose | Notes |
 |---|---|---|
 | Git | Version control of the course and your exercises | Any recent version |
+| GitHub account | Holds your fork of the course | A free account is enough |
 | VS Code | The editor | Any recent version |
 | Syside Editor | SysML v2 language support in the editor | A free VS Code extension |
 
 ## Step 1: Get the course
 
-Clone the course repository and create a branch for your work:
+1. Open [the course repository](https://github.com/TokyoDanInJapan/sysml-software) on GitHub and select **Fork**. GitHub creates a copy of the course under your account.
+2. Clone your fork and create a branch for your work:
 
-```bash
-git clone <course-repository-url> sysml-software
-cd sysml-software
-git switch -c exercises/<your-name>
-```
+   ```bash
+   git clone https://github.com/<your-github-name>/sysml-software.git
+   cd sysml-software
+   git switch -c exercises/<your-name>
+   ```
 
 Keep all your exercise changes on this branch. The `main` branch then stays a clean copy of the course, and you can compare your work with it at any time.
+
+Your fork belongs to you, so you can push to it and open pull requests in it. Do not open pull requests for exercise work against the course repository. To report a mistake in the course, see [`CONTRIBUTING.md`](../../CONTRIBUTING.md).
 
 ## Step 2: Install the editor support
 
@@ -78,7 +82,7 @@ The first error is a syntax error. The model is not valid text. The other two ar
 
 ## Step 5: Commit and open a pull request
 
-Make one small change that keeps the model valid, for example `replicas` from 1 to 2. Then commit and push it:
+Make one small change that keeps the model valid, for example `replicas` from 1 to 2. Then commit it and push it to your fork:
 
 ```bash
 git add part1-fundamentals/F0-setup/models/SWF0_FirstModel.sysml
@@ -86,13 +90,14 @@ git commit -m "F0: change the number of replicas"
 git push -u origin exercises/<your-name>
 ```
 
-Open a pull request against `main`, and ask another participant to review the diff. Before you ask for a review, make sure that the Problems panel shows no errors.
+On GitHub, open a pull request in your fork from your branch to the `main` branch of your fork. Ask another participant to review the diff. Before you ask for a review, make sure that the Problems panel shows no errors.
 
 ## Common mistakes
 
 - Opening one file instead of the repository folder. The editor then cannot resolve names that other files define.
 - Ignoring warnings. A warning often points to a real modelling mistake.
 - Working on `main`. Create your branch first.
+- Opening the pull request against the course repository. GitHub suggests it by default, so change the base repository to your fork.
 
 ## Exercise
 

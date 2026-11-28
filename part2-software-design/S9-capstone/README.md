@@ -38,7 +38,7 @@ Before you hand in the project:
 
 1. Open the repository folder in VS Code and fix every error and warning in `capstone/<your-name>`.
 2. Check each satisfaction claim against your design values, as in module S8. Every formal requirement must pass, or your review file must explain why it fails.
-3. Open a pull request. Ask another participant to review it, using the checklist below.
+3. Open a pull request in your fork, as in module [F0](../../part1-fundamentals/F0-setup/README.md). Ask another participant to review it, using the checklist below.
 
 ## Review checklist
 

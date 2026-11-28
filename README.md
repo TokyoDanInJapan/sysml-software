@@ -96,6 +96,10 @@ Module [F0](part1-fundamentals/F0-setup/README.md) explains how to install them.
 
 Assess each participant on the capstone project (module S9). The rubric is in the capstone module. Short exercises in each module give formative feedback and are not graded.
 
+## Contributing
+
+To work through the exercises, fork the repository, as module [F0](part1-fundamentals/F0-setup/README.md) explains. To report a mistake or suggest an improvement, see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## Licence
 
 The course text and models are available under the [MIT licence](LICENSE).

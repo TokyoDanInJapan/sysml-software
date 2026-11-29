@@ -28,13 +28,15 @@ item def BookingRequest {
     attribute parcelId : String;
     attribute size : CompartmentSize;
     attribute recipientPhone : String;
-    attribute preferredLockerId : String;
+    attribute preferredLockerId : String [0..1];
 }
 ```
 
 Model the fields that the design depends on. The full JSON schema or Protobuf file stays in the code repository. A script can compare the two and report differences.
 
-Some messages carry security decisions. The `CodeIssued` message carries a hash, not the code. The `doc` comment records the reason, and a reviewer can check it.
+`preferredLockerId` is optional, so it has the multiplicity `[0..1]`.
+
+Some messages carry security decisions. The `CodeIssued` message carries a hash, not the code. It also carries `expiresAt`, so that a locker can expire a code without the cloud. The `doc` comment records the reason, and a reviewer can check it.
 
 ## Ports as API contracts
 
@@ -90,6 +92,8 @@ interface def LockerCloudInterface {
     flow of DepositEvent from locker.depositEvent to cloud.depositEvent;
     flow of CollectionEvent from locker.collectionEvent to cloud.collectionEvent;
     flow of Heartbeat from locker.heartbeat to cloud.heartbeat;
+    flow of SyncRequest from locker.syncRequest to cloud.syncRequest;
+    flow of BookingConfirmed from cloud.bookingConfirmed to locker.bookingConfirmed;
     flow of CodeIssued from cloud.codeIssued to locker.codeIssued;
     flow of UnlockCommand from cloud.remoteUnlock to locker.remoteUnlock;
 }
@@ -111,9 +115,28 @@ interface def EventChannel {
 }
 ```
 
+A message with sensitive data gets its own port and interface. The notification service needs the pickup code, because it tells the recipient. Nobody else does. `PickupChannel` carries the code to that one service, and `codeEvents` carries only the hash:
+
+```sysml
+item def PickupCodeReady {
+    attribute bookingId : String;
+    attribute recipientPhone : String;
+    attribute pickupCode : String;
+}
+
+interface def PickupChannel {
+    @Protocol { kind = ProtocolKind::eventBus; version = "CloudEvents 1.0"; }
+    end port publisher : PickupPublisher;
+    end port subscriber : ~PickupPublisher;
+    flow of PickupCodeReady from publisher.pickupCodeReady to subscriber.pickupCodeReady;
+}
+```
+
+SR-07 forbids storing the code, so no service can look it up later. For this reason, `ParcelInfo` carries the state of a parcel and no code.
+
 ## Protocol metadata
 
-`Protocol` is a metadata definition from `PH00_Foundation.sysml`. It records the transport that realises each interface. A script can use it to generate an interface catalogue, or to check rules such as "every external interface uses HTTPS or MQTT over TLS".
+`Protocol` is a metadata definition from `PH00_Foundation.sysml`. It records the transport that realises each interface. `inProcess` is for calls inside one process, such as the code check in the locker. Events between cloud services use `eventBus`, because each service is a container of its own (module S7). A script can use it to generate an interface catalogue, or to check rules such as "every external interface uses HTTPS or MQTT over TLS".
 
 ## Versioning an API
 

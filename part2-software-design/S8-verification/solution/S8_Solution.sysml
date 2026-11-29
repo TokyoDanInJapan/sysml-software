@@ -26,7 +26,7 @@ package ParcelHubS8_Solution {
          * the SMS gateway stub receives each notification.
          */
         subject backend : CloudBackend;
-        objective {
+        objective delayObjective {
             verify requirement budget : NotificationPathBudget;
         }
 
@@ -38,6 +38,6 @@ package ParcelHubS8_Solution {
         then done;
 
         return verdict : VerdictKind =
-            if worstMeasuredDelay <= 45 [SI::s] ? VerdictKind::pass else VerdictKind::fail;
+            if worstMeasuredDelay <= delayObjective.budget.limit ? VerdictKind::pass else VerdictKind::fail;
     }
 }

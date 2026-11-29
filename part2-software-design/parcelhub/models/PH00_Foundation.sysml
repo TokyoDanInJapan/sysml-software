@@ -25,6 +25,7 @@ package ParcelHubFoundation {
         enum https;
         enum mqtt;
         enum ble;
+        enum eventBus;
         enum inProcess;
         enum gpio;
     }

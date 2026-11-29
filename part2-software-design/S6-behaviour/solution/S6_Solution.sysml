@@ -63,10 +63,11 @@ package ParcelHubS6_Solution {
         doc
         /* ParcelLifecycle with a reminder after 48 hours.
          * The code still expires after the full validity period, so the
-         * reminded state waits only for the remaining time.
+         * reminded state waits only for the remaining time. The component that
+         * exhibits the lifecycle binds codeValidity.
          */
 
-        attribute codeValidity :> ISQ::duration default 72 [SI::h];
+        attribute codeValidity :> ISQ::duration;
         attribute reminderDelay :> ISQ::duration default 48 [SI::h];
         ref port notifications;
 
@@ -93,8 +94,12 @@ package ParcelHubS6_Solution {
         state expired;
             accept ParcelReturned
                 then returned;
+            accept ParcelCollected
+                then collected;
 
         state collected;
+            then done;
         state returned;
+            then done;
     }
 }

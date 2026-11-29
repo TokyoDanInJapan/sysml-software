@@ -76,9 +76,16 @@ Most modules take about 90 minutes: 30 minutes of explanation, 15 minutes of wor
 
 - **Syside Editor**, a free VS Code extension that checks models as you type ([website](https://sensmetry.com/syside/)).
 - **Sysand** for installing shared model libraries ([documentation](https://docs.sysand.org/)).
+- **[sysml-validate](https://www.npmjs.com/package/sysml-validate)**, a free command-line checker from the [SysML v2 extension](https://marketplace.visualstudio.com/items?itemName=voidaliot.vscode-sysml-v2) by voidaliot. CI runs it on every push. It is optional on your own machine.
 - **Git** for version control of models.
 
-Module [F0](part1-fundamentals/F0-setup/README.md) explains how to install them. To check every model in the programme, open the repository folder in VS Code. The **Problems** panel lists every error and warning.
+Module [F0](part1-fundamentals/F0-setup/README.md) explains how to install them. To check every model in the programme, open the repository folder in VS Code. The **Problems** panel lists every error and warning. To check them from the command line, with Node.js 20 or later:
+
+```bash
+npx sysml-validate@0.59.0 part1-fundamentals part2-software-design
+```
+
+The two checkers are independent, so one can report what the other accepts. Neither evaluates the satisfaction claims. Module [S8](part2-software-design/S8-verification/README.md) explains how to check those.
 
 ## References
 

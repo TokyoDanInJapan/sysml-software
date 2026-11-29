@@ -9,7 +9,7 @@ package ParcelHubS4_Solution {
 
     part def AuditLogService specializes Component {
         @SoftwareComponent { kind = ComponentKind::service; technology = "Go"; owningTeam = "Security"; }
-        doc /* Writes every booking event and every issued code to an append-only log. */
+        doc /* Writes every booking event and the hash of every issued code to an append-only log. Each event waits for its log entry. */
         port bookingEvents : ~EventPublisher;
         port codeEvents : ~EventPublisher;
         attribute :>> processingTime = 0.05 [SI::s];
@@ -21,7 +21,7 @@ package ParcelHubS4_Solution {
         interface : EventChannel connect bookings.events to auditLog.bookingEvents;
         interface : EventChannel connect accessCodes.codeEvents to auditLog.codeEvents;
 
-        // The audit log runs in series on the notification path: 20.6 s + 0.05 s = 20.65 s.
+        // Each event waits for its log entry, so the log is in series on the notification path: 20.6 s + 0.05 s = 20.65 s.
         // This is still less than the 60 s limit of SR-03.
         attribute :>> notificationDelay =
             fleet.processingTime + bookings.processingTime + accessCodes.processingTime +

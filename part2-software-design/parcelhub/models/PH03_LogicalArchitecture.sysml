@@ -49,14 +49,24 @@ package ParcelHubLogicalArchitecture {
         part def CompartmentController {
             doc /* The software representation of one compartment and its lifecycle. */
             attribute compartmentNumber : Integer;
-            exhibit state lifecycle : ParcelHubBehaviour::CompartmentLifecycle;
+            ref port doorCommands : DoorControlPort;
+            ref port cloudMessages : LockerCloudPort;
+            exhibit state lifecycle : ParcelHubBehaviour::CompartmentLifecycle {
+                attribute :>> compartmentNumber = CompartmentController::compartmentNumber;
+                ref port :>> doorControl = doorCommands;
+                ref port :>> cloudLink = cloudMessages;
+            }
         }
 
         part def CompartmentManager specializes Component {
             @SoftwareComponent { kind = ComponentKind::firmware; technology = "Rust"; owningTeam = "Edge"; }
             port requests : ~DoorControlPort;
             port doors : DoorControlPort;
-            part compartments : CompartmentController [1..*];
+            ref port cloudMessages : LockerCloudPort;
+            part compartments : CompartmentController [1..*] {
+                ref port :>> doorCommands = doors;
+                ref port :>> cloudMessages = CompartmentManager::cloudMessages;
+            }
             attribute :>> processingTime = 0.02 [SI::s];
             attribute :>> memoryFootprintMiB = 24;
         }
@@ -90,7 +100,9 @@ package ParcelHubLogicalArchitecture {
                 ref part :>> cache = codeCache;
             }
             part codeCache : CodeCache;
-            part compartmentManager : CompartmentManager;
+            part compartmentManager : CompartmentManager {
+                ref port :>> cloudMessages = cloudConnector.cloudLink;
+            }
             part doorDriver : DoorDriver;
             part cloudConnector : CloudConnector;
 
@@ -100,14 +112,18 @@ package ParcelHubLogicalArchitecture {
 
             // Internal interfaces
             interface : CodeCheckInterface connect ui.codeCheck to accessControl.codeCheck;
-            interface : DoorControlInterface connect accessControl.doorRequests to compartmentManager.requests;
+            interface : DoorRequestInterface connect accessControl.doorRequests to compartmentManager.requests;
             interface : DoorControlInterface connect compartmentManager.doors to doorDriver.control;
             connect cloudConnector to codeCache;
 
             // Behaviour (module S6)
             perform action collectParcel : ParcelHubBehaviour::CollectParcelFlow;
             perform action depositParcel : ParcelHubBehaviour::DepositParcelFlow;
-            exhibit state operatingMode : ParcelHubBehaviour::LockerOperatingMode;
+            attribute lockerId : String;
+            exhibit state operatingMode : ParcelHubBehaviour::LockerOperatingMode {
+                attribute :>> lockerId = LockerFirmware::lockerId;
+                ref port :>> cloudLink = LockerFirmware::cloudLink;
+            }
 
             // Analysis: the unlock path runs on the locker, with no cloud round trip
             attribute unlockLatency :> ISQ::duration =
@@ -139,16 +155,21 @@ package ParcelHubLogicalArchitecture {
             doc /* Owns bookings and the lifecycle of each parcel. */
             port fleetEvents : ~EventPublisher;
             port events : EventPublisher;
+            // The cloud back end binds the lifetime to the access code service.
+            attribute codeLifetime :> ISQ::duration;
             attribute availability : Real default 0.999;
             attribute :>> processingTime = 0.2 [SI::s];
-            exhibit state parcelLifecycle : ParcelHubBehaviour::ParcelLifecycle;
+            exhibit state parcelLifecycle : ParcelHubBehaviour::ParcelLifecycle {
+                attribute :>> codeValidity = codeLifetime;
+            }
         }
 
         part def AccessCodeService specializes Component {
             @SoftwareComponent { kind = ComponentKind::service; technology = "Go"; owningTeam = "Security"; }
-            doc /* Generates pickup codes, stores only their hashes and enforces expiry. */
+            doc /* Generates pickup codes, stores only their hashes and sets how long they stay valid. */
             port bookingEvents : ~EventPublisher;
             port codeEvents : EventPublisher;
+            port pickupMessages : PickupPublisher;
             attribute codeValidity :> ISQ::duration default 72 [SI::h];
             attribute storesHashesOnly : Boolean default true;
             attribute :>> processingTime = 0.1 [SI::s];
@@ -156,7 +177,7 @@ package ParcelHubLogicalArchitecture {
 
         part def NotificationService specializes Component {
             @SoftwareComponent { kind = ComponentKind::service; technology = "Kotlin"; owningTeam = "Parcels"; }
-            port codeEvents : ~EventPublisher;
+            port pickupMessages : ~PickupPublisher;
             port outbound : NotificationPort;
             attribute dispatchDelay :> ISQ::duration default 20 [SI::s];
             attribute :>> processingTime = 0.2 [SI::s];
@@ -187,7 +208,9 @@ package ParcelHubLogicalArchitecture {
 
             // Services
             part gateway : ApiGateway;
-            part bookings : BookingService;
+            part bookings : BookingService {
+                attribute :>> codeLifetime = accessCodes.codeValidity;
+            }
             part accessCodes : AccessCodeService;
             part notifications : NotificationService;
             part fleet : LockerFleetService;
@@ -207,7 +230,7 @@ package ParcelHubLogicalArchitecture {
             // Asynchronous events: deposit -> new code -> notify recipient and update locker
             interface : EventChannel connect fleet.fleetEvents to bookings.fleetEvents;
             interface : EventChannel connect bookings.events to accessCodes.bookingEvents;
-            interface : EventChannel connect accessCodes.codeEvents to notifications.codeEvents;
+            interface : PickupChannel connect accessCodes.pickupMessages to notifications.pickupMessages;
             interface : EventChannel connect accessCodes.codeEvents to fleet.codeEvents;
 
             // Analysis

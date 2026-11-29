@@ -1,0 +1,35 @@
+name: Course check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  SYSML_VALIDATE_VERSION: 0.59.0
+  SYSML_VALIDATE_SHA256: 062551e477c3e5c25398ee9d842db992a3d45533b1ac0a0c5847b76999cb1a4e
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # The release file is pinned by its hash. It has no dependencies.
+      - name: Get sysml-validate
+        run: |
+          curl -fsSLo sysml-validate.tgz "https://github.com/voidaliot/sysml-v2-vscext-release/releases/download/v${SYSML_VALIDATE_VERSION}/sysml-validate-${SYSML_VALIDATE_VERSION}.tgz"
+          echo "${SYSML_VALIDATE_SHA256}  sysml-validate.tgz" | sha256sum --check
+          mkdir -p "$RUNNER_TEMP/sysml-validate"
+          tar xzf sysml-validate.tgz -C "$RUNNER_TEMP/sysml-validate"
+
+      # Every model must parse, and every name must resolve. A warning does not
+      # fail the check.
+      - name: Check every model
+        run: node "$RUNNER_TEMP/sysml-validate/package/out/main.js" part1-fundamentals part2-software-design --format github

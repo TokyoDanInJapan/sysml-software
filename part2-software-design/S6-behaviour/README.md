@@ -120,6 +120,19 @@ Each transition has up to four parts:
 
 `accept after 24 [SI::h]` is a time event. A reservation that nobody uses expires after 24 hours. `accept when` is a change event, which fires when a condition becomes true.
 
+A timeout that a requirement limits must not be a number of its own. `ParcelLifecycle` declares `codeValidity` without a value, and the component that exhibits it binds the value:
+
+```sysml
+part def BookingService specializes Component {
+    attribute codeLifetime :> ISQ::duration;
+    exhibit state parcelLifecycle : ParcelHubBehaviour::ParcelLifecycle {
+        attribute :>> codeValidity = codeLifetime;
+    }
+}
+```
+
+`CloudBackend` binds `codeLifetime` to `accessCodes.codeValidity`, which SR-02 constrains. If someone changes that value, the timeout changes with it, and the check of SR-02 sees the change.
+
 Put a transition table in the `doc` comment, as `CompartmentLifecycle` does. Reviewers who do not read SysML can then check the logic.
 
 ## Entry, do and exit actions
@@ -128,7 +141,7 @@ Put a transition table in the `doc` comment, as `CompartmentLifecycle` does. Rev
 state offline {
     doc /* Codes are checked against the local cache and events are buffered. */
     do action serveFromCache;
-    exit send new SyncRequest() via cloudLink;
+    exit send new SyncRequest(lockerId) via cloudLink;
 }
 ```
 
@@ -174,14 +187,24 @@ part def LockerFirmware specializes Component {
     // ...
     perform action collectParcel : ParcelHubBehaviour::CollectParcelFlow;
     perform action depositParcel : ParcelHubBehaviour::DepositParcelFlow;
-    exhibit state operatingMode : ParcelHubBehaviour::LockerOperatingMode;
+    exhibit state operatingMode : ParcelHubBehaviour::LockerOperatingMode {
+        // bindings ...
+    }
 }
 
 part def CompartmentController {
     attribute compartmentNumber : Integer;
-    exhibit state lifecycle : ParcelHubBehaviour::CompartmentLifecycle;
+    ref port doorCommands : DoorControlPort;
+    ref port cloudMessages : LockerCloudPort;
+    exhibit state lifecycle : ParcelHubBehaviour::CompartmentLifecycle {
+        attribute :>> compartmentNumber = CompartmentController::compartmentNumber;
+        ref port :>> doorControl = doorCommands;
+        ref port :>> cloudLink = cloudMessages;
+    }
 }
 ```
+
+The lifecycle declares the ports that it uses as references. The component binds them, so that a message in the state machine arrives at a real port. Two features with the same name are not bound by that name alone.
 
 `perform` states that the component carries out the workflow. `exhibit` states that the component is always in one state of the state machine. Every compartment controller has its own lifecycle.
 

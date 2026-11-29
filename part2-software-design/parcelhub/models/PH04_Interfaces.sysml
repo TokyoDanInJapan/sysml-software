@@ -33,25 +33,45 @@ package ParcelHubInterfaces {
             attribute parcelId : String;
             attribute size : CompartmentSize;
             attribute recipientPhone : String;
-            attribute preferredLockerId : String;
+            attribute preferredLockerId : String [0..1];
         }
 
         item def BookingResponse {
+            doc /* An accepted booking names its locker and compartment. A rejected one does not. */
             attribute bookingId : String;
             attribute accepted : Boolean;
-            attribute lockerId : String;
-            attribute compartmentNumber : Integer;
+            attribute lockerId : String [0..1];
+            attribute compartmentNumber : Integer [0..1];
+            assert constraint {
+                not accepted or
+                (SequenceFunctions::size(lockerId) == 1 and SequenceFunctions::size(compartmentNumber) == 1)
+            }
         }
 
         // --- Locker to cloud link (asynchronous, MQTT) ---
-        item def DepositEvent {
+        item def BookingConfirmed {
+            doc /* The cloud reserves a compartment for a booking. */
             attribute bookingId : String;
             attribute compartmentNumber : Integer;
         }
 
+        item def DepositEvent {
+            doc /* A parcel is in the locker. The validity of the code counts from depositedAt. */
+            attribute bookingId : String;
+            attribute compartmentNumber : Integer;
+            attribute depositedAt : Time::DateTime;
+        }
+
         item def CollectionEvent {
+            doc /* A parcel is collected. An offline locker can report it late, so it carries the time. */
             attribute bookingId : String;
             attribute collectedOffline : Boolean;
+            attribute collectedAt : Time::DateTime;
+        }
+
+        item def SyncRequest {
+            doc /* The locker asks for what it missed while it was offline. */
+            attribute lockerId : String;
         }
 
         item def Heartbeat {
@@ -62,11 +82,13 @@ package ParcelHubInterfaces {
         item def CodeIssued {
             doc
             /* The cloud sends the hash of a new pickup code to the locker.
-             * The locker never receives the code in clear text.
+             * The cloud never sends a code to a locker in clear text. The locker checks
+             * expiresAt against its own clock, so a code also expires offline.
              */
             attribute bookingId : String;
             attribute codeHash : String;
             attribute compartmentNumber : Integer;
+            attribute expiresAt : Time::DateTime;
         }
 
         item def UnlockCommand {
@@ -80,7 +102,7 @@ package ParcelHubInterfaces {
 
         item def CodeCheckResult {
             attribute isValid : Boolean;
-            attribute compartmentNumber : Integer;
+            attribute compartmentNumber : Integer [0..1];
         }
 
         item def ScreenMessage {
@@ -99,6 +121,27 @@ package ParcelHubInterfaces {
             attribute bookingId : String;
         }
 
+        item def CodeRequested specializes DomainEvent {
+            doc /* The booking service asks for a pickup code. */
+            attribute recipientPhone : String;
+        }
+
+        item def CodeGenerated specializes DomainEvent {
+            doc /* A pickup code exists. The event carries its hash only. */
+            attribute codeHash : String;
+            attribute compartmentNumber : Integer;
+        }
+
+        item def PickupCodeReady {
+            doc
+            /* A pickup code on its way to the recipient. In the cloud, no other
+             * message carries a code in clear text, and no service stores it (SR-07).
+             */
+            attribute bookingId : String;
+            attribute recipientPhone : String;
+            attribute pickupCode : String;
+        }
+
         item def Notification {
             attribute recipientPhone : String;
             attribute text : String;
@@ -108,10 +151,19 @@ package ParcelHubInterfaces {
             attribute recipientPhone : String;
         }
 
+        enum def ParcelState {
+            enum announced;
+            enum inLocker;
+            enum collected;
+            enum expired;
+            enum returned;
+        }
+
         item def ParcelInfo {
+            doc /* The state of a parcel. It cannot carry the pickup code, because only a hash is stored. */
             attribute bookingId : String;
             attribute lockerId : String;
-            attribute pickupCode : String;
+            attribute parcelState : ParcelState;
         }
     }
 
@@ -144,6 +196,8 @@ package ParcelHubInterfaces {
             out item depositEvent : DepositEvent;
             out item collectionEvent : CollectionEvent;
             out item heartbeat : Heartbeat;
+            out item syncRequest : SyncRequest;
+            in item bookingConfirmed : BookingConfirmed;
             in item codeIssued : CodeIssued;
             in item remoteUnlock : UnlockCommand;
         }
@@ -161,14 +215,26 @@ package ParcelHubInterfaces {
         }
 
         port def DoorControlPort {
-            doc /* Command side of door control. The door driver uses ~DoorControlPort. */
+            doc /* Command side of door control. The receiver of the commands uses ~DoorControlPort. */
             out item unlock : UnlockCommand;
             in item status : DoorStatus;
         }
 
         port def EventPublisher {
-            doc /* Publish side of the cloud event bus. Subscribers use ~EventPublisher. */
+            doc
+            /* Publish side of the cloud event bus. Subscribers use ~EventPublisher.
+             * An event of a more specific type, such as CodeRequested, is a DomainEvent too.
+             */
             out item domainEvent : DomainEvent;
+        }
+
+        port def PickupPublisher {
+            doc
+            /* Sends a pickup code to the one service that tells the recipient.
+             * It is separate from EventPublisher, so that a new subscriber to the
+             * code events never receives a code.
+             */
+            out item pickupCodeReady : PickupCodeReady;
         }
 
         port def NotificationPort {
@@ -210,6 +276,8 @@ package ParcelHubInterfaces {
             flow of DepositEvent from locker.depositEvent to cloud.depositEvent;
             flow of CollectionEvent from locker.collectionEvent to cloud.collectionEvent;
             flow of Heartbeat from locker.heartbeat to cloud.heartbeat;
+            flow of SyncRequest from locker.syncRequest to cloud.syncRequest;
+            flow of BookingConfirmed from cloud.bookingConfirmed to locker.bookingConfirmed;
             flow of CodeIssued from cloud.codeIssued to locker.codeIssued;
             flow of UnlockCommand from cloud.remoteUnlock to locker.remoteUnlock;
         }
@@ -223,6 +291,16 @@ package ParcelHubInterfaces {
             flow of CodeCheckResult from checker.result to requester.result;
         }
 
+        interface def DoorRequestInterface {
+            doc /* Requests between software components. Only the driver talks to the hardware. */
+            @Protocol { kind = ProtocolKind::inProcess; version = "1"; }
+            end port requester : DoorControlPort;
+            end port manager : ~DoorControlPort;
+
+            flow of UnlockCommand from requester.unlock to manager.unlock;
+            flow of DoorStatus from manager.status to requester.status;
+        }
+
         interface def DoorControlInterface {
             @Protocol { kind = ProtocolKind::gpio; version = "1"; }
             end port controller : DoorControlPort;
@@ -233,11 +311,19 @@ package ParcelHubInterfaces {
         }
 
         interface def EventChannel {
-            @Protocol { kind = ProtocolKind::inProcess; version = "event bus"; }
+            @Protocol { kind = ProtocolKind::eventBus; version = "CloudEvents 1.0"; }
             end port publisher : EventPublisher;
             end port subscriber : ~EventPublisher;
 
             flow of DomainEvent from publisher.domainEvent to subscriber.domainEvent;
+        }
+
+        interface def PickupChannel {
+            @Protocol { kind = ProtocolKind::eventBus; version = "CloudEvents 1.0"; }
+            end port publisher : PickupPublisher;
+            end port subscriber : ~PickupPublisher;
+
+            flow of PickupCodeReady from publisher.pickupCodeReady to subscriber.pickupCodeReady;
         }
     }
 }

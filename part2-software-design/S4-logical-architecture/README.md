@@ -58,7 +58,9 @@ part def LockerFirmware specializes Component {
         ref part :>> cache = codeCache;
     }
     part codeCache : CodeCache;
-    part compartmentManager : CompartmentManager;
+    part compartmentManager : CompartmentManager {
+        ref port :>> cloudMessages = cloudConnector.cloudLink;
+    }
     part doorDriver : DoorDriver;
     part cloudConnector : CloudConnector;
 
@@ -66,7 +68,7 @@ part def LockerFirmware specializes Component {
     bind cloudLink = cloudConnector.cloudLink;
 
     interface : CodeCheckInterface connect ui.codeCheck to accessControl.codeCheck;
-    interface : DoorControlInterface connect accessControl.doorRequests to compartmentManager.requests;
+    interface : DoorRequestInterface connect accessControl.doorRequests to compartmentManager.requests;
     interface : DoorControlInterface connect compartmentManager.doors to doorDriver.control;
     connect cloudConnector to codeCache;
 }
@@ -87,16 +89,16 @@ Three patterns appear here:
 The cloud back end follows the same patterns. Its services communicate in two ways:
 
 - **Synchronous calls**, as plain connections: `connect gateway to bookings`.
-- **Asynchronous events**, as interfaces of type `EventChannel` between publisher and subscriber ports.
+- **Asynchronous events**, as interfaces of type `EventChannel` or `PickupChannel` between publisher and subscriber ports.
 
 ```sysml
 interface : EventChannel connect fleet.fleetEvents to bookings.fleetEvents;
 interface : EventChannel connect bookings.events to accessCodes.bookingEvents;
-interface : EventChannel connect accessCodes.codeEvents to notifications.codeEvents;
+interface : PickupChannel connect accessCodes.pickupMessages to notifications.pickupMessages;
 interface : EventChannel connect accessCodes.codeEvents to fleet.codeEvents;
 ```
 
-Read the chain from top to bottom. A locker reports a deposit. The booking service updates the parcel. The access code service issues a code. The notification service tells the recipient, and the fleet service sends the code hash to the locker.
+Read the chain from top to bottom. A locker reports a deposit. The booking service updates the parcel. The access code service issues a code. It sends the code to the notification service, which tells the recipient, and the hash to the fleet service, which sends it to the locker. The code has a channel of its own, so a new subscriber to `codeEvents` never receives a code.
 
 ## Layers and packages
 
@@ -154,7 +156,7 @@ The logical view shows one representative locker, so the expressions stay simple
 
 Work in [`exercise/S4_Exercise.sysml`](exercise/S4_Exercise.sysml).
 
-Security wants an audit log of every booking and every code that the system issues.
+Security wants an audit log of every booking and of the issue of every code. The log keeps the hash of a code, never the code. Each event waits until the log has written it, so the log is a stage on the notification path.
 
 1. Add an `AuditLogService` component with `SoftwareComponent` metadata. It subscribes to the booking events and to the code events.
 2. Add an `AuditedCloudBackend` that specialises `CloudBackend` and owns the new service.

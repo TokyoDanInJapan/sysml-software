@@ -12,7 +12,6 @@ package ParcelHubBehaviour {
     // ==================================================================
     // Internal events (signals that trigger state transitions)
     // ==================================================================
-    item def BookingConfirmed;
     item def CourierAuthenticated;
     item def CodeAccepted;
     item def DoorClosed;
@@ -24,7 +23,6 @@ package ParcelHubBehaviour {
     item def SelfTestPassed;
     item def ConnectionLost;
     item def ConnectionRestored;
-    item def SyncRequest;
     item def ParcelAnnounced;
     item def ParcelDeposited;
     item def ParcelCollected;
@@ -183,6 +181,7 @@ package ParcelHubBehaviour {
          */
 
         ref port cloudLink;
+        attribute lockerId : String;
 
         first start
             then booting;
@@ -203,7 +202,7 @@ package ParcelHubBehaviour {
                 state offline {
                     doc /* Codes are checked against the local cache and events are buffered. */
                     do action serveFromCache;
-                    exit send new SyncRequest() via cloudLink;
+                    exit send new SyncRequest(lockerId) via cloudLink;
                 }
                     accept ConnectionRestored
                         then online;
@@ -226,9 +225,12 @@ package ParcelHubBehaviour {
 
     state def ParcelLifecycle {
         doc
-        /* Lifecycle of a parcel booking, owned by the BookingService in the cloud. */
+        /* Lifecycle of a parcel booking, owned by the BookingService in the cloud.
+         * The component that exhibits the lifecycle binds codeValidity, so that
+         * SR-02 and the timeout use the same value.
+         */
 
-        attribute codeValidity :> ISQ::duration default 72 [SI::h];
+        attribute codeValidity :> ISQ::duration;
 
         first start
             then announced;
@@ -243,11 +245,17 @@ package ParcelHubBehaviour {
             accept after codeValidity
                 then expired;
 
+        // A locker that was offline can report a collection after the cloud has
+        // expired the parcel. The locker checked the code, so the collection counts.
         state expired;
             accept ParcelReturned
                 then returned;
+            accept ParcelCollected
+                then collected;
 
         state collected;
+            then done;
         state returned;
+            then done;
     }
 }

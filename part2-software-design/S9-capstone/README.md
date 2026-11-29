@@ -40,6 +40,8 @@ Before you hand in the project:
 2. Check each satisfaction claim against your design values, as in module S8. Every formal requirement must pass, or your review file must explain why it fails.
 3. Open a pull request in your fork, as in module [F0](../../part1-fundamentals/F0-setup/README.md). Ask another participant to review it, using the checklist below.
 
+A reference design is in [`solution/`](solution/README.md). Read it after you hand in your own.
+
 ## Review checklist
 
 - Can you trace each system requirement to a need, and each need to at least one system requirement?

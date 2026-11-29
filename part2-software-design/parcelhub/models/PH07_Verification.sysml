@@ -76,13 +76,35 @@ package ParcelHubVerification {
     // ==================================================================
     package TestCases {
 
+        verification def <'TC-01'> CollectionTest {
+            doc
+            /* Deposit parcels in five compartments. Enter each pickup code, and check
+             * that only its own compartment opens.
+             */
+            subject hub : ParcelHubPlatform;
+            objective {
+                verify requirement collect : CollectWithCode;
+            }
+
+            attribute correctDoors : Integer;
+            attribute wrongDoors : Integer;
+
+            first start;
+            then action depositParcels;
+            then action enterCodes;
+            then done;
+
+            return verdict : VerdictKind =
+                if correctDoors == 5 and wrongDoors == 0 ? VerdictKind::pass else VerdictKind::fail;
+        }
+
         verification def <'TC-04'> DoorOpenLatencyTest {
             doc
             /* Hardware-in-the-loop test on a locker unit. Enter 100 valid codes
              * and measure the time from the last key press to the lock release.
              */
             subject locker : LockerFirmware;
-            objective {
+            objective latencyObjective {
                 // SWR-02 has the firmware as its subject. It refines SR-04.
                 verify requirement budget : SoftwareRequirements::UnlockPathBudget;
             }
@@ -96,7 +118,7 @@ package ParcelHubVerification {
             then done;
 
             return verdict : VerdictKind =
-                if worstMeasuredLatency <= 1.5 [SI::s] ? VerdictKind::pass else VerdictKind::fail;
+                if worstMeasuredLatency <= latencyObjective.budget.limit ? VerdictKind::pass else VerdictKind::fail;
         }
 
         verification def <'TC-05'> OfflineCollectionTest {
@@ -124,7 +146,7 @@ package ParcelHubVerification {
         }
 
         verification def <'TC-07'> CodeStorageInspection {
-            doc /* Review the database schema and a production snapshot for clear-text codes. */
+            doc /* Review the database schema and a production snapshot for clear-text codes, and check that each hash has a salt of its own. */
             subject service : AccessCodeService;
             objective {
                 verify requirement hashedStorage : SoftwareRequirements::HashedCodeStorage;
@@ -143,6 +165,9 @@ package ParcelHubVerification {
 
         verification doorLatencyRun : DoorOpenLatencyTest {
             subject :>> locker = systemUnderTest.locker;
+        }
+        verification collectionRun : CollectionTest {
+            subject :>> hub = systemUnderTest;
         }
         verification offlineRun : OfflineCollectionTest {
             subject :>> hub = systemUnderTest;

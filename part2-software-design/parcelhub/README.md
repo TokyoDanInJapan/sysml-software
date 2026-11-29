@@ -47,13 +47,27 @@ An arrow means "imports or refers to". There are no cycles.
 
 Open the repository folder in VS Code with Syside Editor. The **Problems** panel must show no errors or warnings for the files in `part2-software-design/parcelhub`.
 
+## What the model leaves out
+
+The case study stays small enough to teach. A real design needs more:
+
+- Duplicate and reordered reports. The events carry the time at which they happened, but no model says how to handle a report that arrives twice.
+- The clock of a locker. A code expires offline by the clock of the locker, and no model limits the drift.
+- Transport. The computed delays leave out MQTT, the event bus and retries. SR-03 applies while the locker is online.
+- Proof of salted hashes. The design states that the stores keep only hashes. TC-07 inspects the salts.
+- The audit log of module S4 delays each event until it is written. The model has the delay, and no acknowledgement message.
+
+## Companion courses
+
+The [UML course](https://github.com/TokyoDanInJapan/uml-software) and the [RDF course](https://github.com/TokyoDanInJapan/rdf-software) model the same system with the same design values. The UML course [lists the differences](https://github.com/TokyoDanInJapan/uml-software/blob/main/part2-software-design/parcelhub/README.md#differences-from-the-companion-courses).
+
 ## Key design values
 
 The design attributes in `PH03_LogicalArchitecture.sysml` give these results against the system requirements:
 
 | Requirement | Limit | Design value | How the model computes it |
 |---|---|---|---|
-| SR-02 Code validity | at most 72 h | 72 h | `AccessCodeService::codeValidity` |
+| SR-02 Code validity | at most 72 h | 72 h | `AccessCodeService::codeValidity`, which also sets the timeout of `ParcelLifecycle` |
 | SR-03 Notification delay | at most 60 s | 20.6 s | Sum of service processing times and SMS dispatch delay |
 | SR-04 Door open latency | at most 2 s | 1.02 s | UI + access control + compartment manager + door actuation |
 | SR-05 Offline operation | at least 24 h | 72 h | `CodeCache::retention` |

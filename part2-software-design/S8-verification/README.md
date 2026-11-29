@@ -14,7 +14,7 @@ After this module, you can:
 
 ## The trace chain
 
-ParcelHub traces every need down to a test. Each link is an explicit model element.
+ParcelHub traces requirements to design elements and tests. Each link is an explicit model element. The base model does not test every requirement: TC-03 comes in the exercise, and no test covers the expiry of codes or the availability of the API.
 
 ```text
 Stakeholder need     SN-01 QuickCollection
@@ -76,7 +76,7 @@ verification def <'TC-04'> DoorOpenLatencyTest {
      * and measure the time from the last key press to the lock release.
      */
     subject locker : LockerFirmware;
-    objective {
+    objective latencyObjective {
         verify requirement budget : SoftwareRequirements::UnlockPathBudget;
     }
 
@@ -89,7 +89,7 @@ verification def <'TC-04'> DoorOpenLatencyTest {
     then done;
 
     return verdict : VerdictKind =
-        if worstMeasuredLatency <= 1.5 [SI::s] ? VerdictKind::pass else VerdictKind::fail;
+        if worstMeasuredLatency <= latencyObjective.budget.limit ? VerdictKind::pass else VerdictKind::fail;
 }
 ```
 
@@ -98,6 +98,7 @@ The parts are:
 - **Subject**: what the test exercises.
 - **Objective**: the requirements that the test verifies, with `verify`.
 - **Steps**: the test procedure, as actions with successions.
+- **Limit**: the verdict reads the limit from the requirement, through the objective. The number is in one place.
 - **Verdict**: `pass`, `fail`, `inconclusive` or `error`, from the `VerificationCases` library.
 
 The subject of the verified requirement must match the subject of the test. TC-04 tests the firmware, so it verifies SWR-02, which has the firmware as its subject. SR-04 is covered through the dependency from SWR-02.

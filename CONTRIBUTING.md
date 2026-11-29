@@ -27,8 +27,9 @@ For a larger change, such as a new exercise or a change to the case study, open 
 Before you open a pull request:
 
 1. Open the repository folder in VS Code with Syside Editor. Make sure that the **Problems** panel shows no errors or warnings.
-2. Keep every top-level package name unique. The naming conventions are in the [README](README.md#conventions).
-3. Write in British English, and keep SysML keywords such as `specializes` in their standard spelling.
+2. Run `npx sysml-validate@0.59.0 part1-fundamentals part2-software-design`, as CI does. Two warnings in module F3 are known. There must be no errors.
+3. Keep every top-level package name unique. The naming conventions are in the [README](README.md#conventions).
+4. Write in British English, and keep SysML keywords such as `specializes` in their standard spelling.
 
 ## Licence
 

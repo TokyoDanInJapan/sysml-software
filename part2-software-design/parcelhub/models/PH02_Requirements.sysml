@@ -97,7 +97,7 @@ package ParcelHubRequirements {
         }
 
         requirement def <'SR-03'> NotificationDelay specializes MaximumDuration {
-            doc /* The system shall notify the recipient within 60 seconds after the courier closes the door. */
+            doc /* The system shall notify the recipient within 60 seconds after the courier closes the door, if the locker is online. */
             subject hub : ParcelHubSystem;
             attribute :>> measured = hub.notificationDelay;
             attribute :>> limit = 60 [SI::s];

@@ -92,6 +92,8 @@ git push -u origin exercises/<your-name>
 
 On GitHub, open a pull request in your fork from your branch to the `main` branch of your fork. Ask another participant to review the diff. Before you ask for a review, make sure that the Problems panel shows no errors.
 
+GitHub turns off Actions in a new fork. Open the **Actions** tab of your fork once and enable workflows. The course workflow then checks every model on each push, with `sysml-validate`.
+
 ## Common mistakes
 
 - Opening one file instead of the repository folder. The editor then cannot resolve names that other files define.
